@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Box,
@@ -457,7 +458,7 @@ function PlotEditor({ model, onChange }: { model: Plot; onChange: (p: Plot) => v
               items: [
                 ...model.items,
                 {
-                  id: crypto.randomUUID(),
+                  id: newUUID(),
                   mode: 'function',
                   expression: 'x-1',
                   color: plotColors[model.items.length % plotColors.length],
@@ -633,7 +634,7 @@ function GeometryEditor({ model, onChange }: { model: Geometry; onChange: (g: Ge
   const addPoint = (point: Point) => {
     const ordinal = model.nodes.filter((node) => node.kind === 'point').length;
     add({
-      id: crypto.randomUUID(),
+      id: newUUID(),
       kind: 'point',
       refs: [],
       name: ordinal < 26 ? String.fromCharCode(65 + ordinal) : 'A' + (ordinal - 25),
@@ -774,7 +775,7 @@ function GeometryEditor({ model, onChange }: { model: Geometry; onChange: (g: Ge
                     setError('Выберите разные объекты');
                     return;
                   }
-                  const n = { kind, refs: selected, parameter, id: crypto.randomUUID() };
+                  const n = { kind, refs: selected, parameter, id: newUUID() };
                   if (!geometryShapes({ ...model, nodes: [...model.nodes, n] }).at(-1)?.shape) {
                     setError('Построение невозможно с выбранными объектами');
                     return;

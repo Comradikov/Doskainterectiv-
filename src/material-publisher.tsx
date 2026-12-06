@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Check, FilePlus2, Link2, Upload, X } from 'lucide-react';
 import { api, message } from './api';
@@ -14,7 +15,7 @@ type Entry = {
   error?: string;
 };
 function entry(file: File): Entry {
-  return { file, key: crypto.randomUUID(), state: 'pending' };
+  return { file, key: newUUID(), state: 'pending' };
 }
 
 export function MaterialPublisher({
@@ -87,7 +88,7 @@ export function MaterialPublisher({
         };
         const signature = JSON.stringify([endpoint, payload]);
         if (linkRequest.current?.signature !== signature)
-          linkRequest.current = { signature, id: crypto.randomUUID() };
+          linkRequest.current = { signature, id: newUUID() };
         await api(endpoint, 'POST', { ...payload, request_id: linkRequest.current.id });
       } else {
         let failed = false,

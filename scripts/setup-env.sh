@@ -13,10 +13,30 @@ if [[ ! $teacher_email =~ ^[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}$ ]]
   echo 'Введите email преподавателя в формате teacher@example.org.' >&2
   exit 1
 fi
-read -r -p 'Домен для HTTPS (оставьте пустым для локального теста): ' domain
-if [[ -n $domain && ! $domain =~ ^([[:alnum:]]([[:alnum:]-]*[[:alnum:]])?\.)+[[:alnum:]]([[:alnum:]-]*[[:alnum:]])?$ ]]; then
-  echo 'Укажите доменное имя без протокола и пути.' >&2
-  exit 1
+read -r -p 'IPv4 для проверки по HTTP или домен для HTTPS (Enter для localhost): ' address
+domain=''
+bind_host=127.0.0.1
+origin=http://127.0.0.1:8080
+if [[ -n $address && $address =~ ^[0-9.]+$ ]]; then
+  if [[ ! $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || $address == 0.0.0.0 ]]; then
+    echo 'Введите IPv4, по которому участники откроют доску.' >&2
+    exit 1
+  fi
+  IFS=. read -ra octets <<< "$address"
+  for octet in "${octets[@]}"; do
+    if [[ $octet == 0?* ]] || ((10#$octet > 255)); then
+      echo 'Некорректный IPv4.' >&2
+      exit 1
+    fi
+  done
+  origin="http://$address:8080"
+  if [[ $address == 127.* ]]; then bind_host=$address; else bind_host=0.0.0.0; fi
+elif [[ -n $address ]]; then
+  if [[ ! $address =~ ^([[:alnum:]]([[:alnum:]-]*[[:alnum:]])?\.)+[[:alnum:]]([[:alnum:]-]*[[:alnum:]])?$ ]]; then
+    echo 'Укажите доменное имя без протокола и пути.' >&2
+    exit 1
+  fi
+  domain=$address
 fi
 
 tmp_env=$(mktemp .env.setup.XXXXXXXX)
@@ -29,6 +49,8 @@ while IFS= read -r line; do
     POSTGRES_PASSWORD=*) printf 'POSTGRES_PASSWORD=%s\n' "$postgres_password" ;;
     S3_ACCESS_KEY=*) printf 'S3_ACCESS_KEY=%s\n' "$access_key" ;;
     S3_SECRET_KEY=*) printf 'S3_SECRET_KEY=%s\n' "$secret_key" ;;
+    BIND_HOST=*) printf 'BIND_HOST=%s\n' "$bind_host" ;;
+    APP_ORIGIN=*) printf 'APP_ORIGIN=%s\n' "$origin" ;;
     PUBLIC_DOMAIN=*) printf 'PUBLIC_DOMAIN=%s\n' "$domain" ;;
     BOOTSTRAP_TEACHER_EMAIL=*) printf 'BOOTSTRAP_TEACHER_EMAIL=%s\n' "$teacher_email" ;;
     BOOTSTRAP_TEACHER_PASSWORD_HASH=*) ;;

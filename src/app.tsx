@@ -1060,7 +1060,9 @@ export function App() {
       )}
       {modal === 'install' && (
         <Dialog title="Установить Доску" close={() => setModal(null)}>
-          {install ? (
+          {!window.isSecureContext ? (
+            <p>Для установки и запуска без сети откройте Доску по HTTPS.</p>
+          ) : install ? (
             <button
               className="button primary"
               onClick={() =>
@@ -2142,9 +2144,13 @@ function Notifications({ close, notify }: { close: () => void; notify: (s: strin
             Прочитать все
           </button>
         )}
-        <button className="button primary" onClick={() => void push()}>
-          <Bell size={16} /> Включить push
-        </button>
+        {window.isSecureContext ? (
+          <button className="button primary" onClick={() => void push()}>
+            <Bell size={16} /> Включить push
+          </button>
+        ) : (
+          <small>Для push-уведомлений откройте Доску по HTTPS.</small>
+        )}
       </footer>
     </Dialog>
   );

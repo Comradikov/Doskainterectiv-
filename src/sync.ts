@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { api, ApiError, message } from './api';
 import {
@@ -306,7 +307,7 @@ class BoardSync {
       if (this.initial) this.objects.set(id, { id, version: version + 1, value });
       else {
         const op = {
-          id: crypto.randomUUID(),
+          id: newUUID(),
           objectId: id,
           base: version,
           value,

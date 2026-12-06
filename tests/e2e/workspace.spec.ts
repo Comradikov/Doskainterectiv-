@@ -596,7 +596,7 @@ test('приглашение требует подтверждённой поч�
   }
 });
 
-test('редактор формул вычисляет дроби и экспортирует доску', async ({ page }) => {
+test('редактор формул вычисляет дроби и экспортирует доску', { tag: '@ip' }, async ({ page }) => {
   await page.goto('/demo/algebra/formula');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Формула', exact: true })).toBeVisible();
@@ -724,7 +724,7 @@ test('действующая сессия теряет право редакти
   }
 });
 
-test('пишет с нажимом пера, удерживает штрих при касании пальцем и сохраняет сечение по точкам', async ({
+test('пишет с нажимом пера, удерживает штрих при касании пальцем и сохраняет сечение по точкам', { tag: '@ip' }, async ({
   page,
   geometrySession,
 }) => {
@@ -946,7 +946,7 @@ test('администрирование защищено, администра�
   }
 });
 
-test('перетаскивает PDF и вставляет изображение на личную доску, материалы изолированы по доскам', async ({
+test('перетаскивает PDF и вставляет изображение на личную доску, материалы изолированы по доскам', { tag: '@ip' }, async ({
   page,
 }) => {
   await register(page, 'teacher');
@@ -1834,7 +1834,7 @@ test('размещение материалов в папке и занятии,
   }
 });
 
-test('преподаватель выбирает ученика для новой и существующей папки, меняет доступ и переназначает её', async ({
+test('преподаватель выбирает ученика для новой и существующей папки, меняет доступ и переназначает её', { tag: '@ip' }, async ({
   page,
   browser,
   geometrySession,
@@ -1989,7 +1989,7 @@ test('преподаватель выбирает ученика для ново
   }
 });
 
-test('совместный урок по ссылке с регистрацией ученика и правками в обе стороны', async ({
+test('совместный урок по ссылке с регистрацией ученика и правками в обе стороны', { tag: '@ip' }, async ({
   page, browser, geometrySession,
 }) => {
   await page.context().addCookies(geometrySession);
@@ -2002,6 +2002,9 @@ test('совместный урок по ссылке с регистрацие�
   const link = dialog.getByRole('link', { name: 'Открыть ссылку' });
   await expect(link).toHaveAttribute('href', /\/share\//);
   const url = new URL((await link.getAttribute('href'))!, base).href;
+  if (!(await page.evaluate(() => !!navigator.clipboard))) {
+    await expect(dialog.getByLabel('Адрес для копирования')).toHaveValue(url);
+  }
   await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
   const studentContext = await browser.newContext();
   try {

@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import type { Assignment, Board, BoardItem, Material } from './types';
 import { newPlot } from './math';
 import { triangle } from './geometry';
@@ -89,7 +90,7 @@ export const demoBoard: Board = {
           ? pages[1]
           : i === 0
             ? '39ea740f-ee1f-477d-83be-e412a6ae7eba'
-            : crypto.randomUUID(),
+            : newUUID(),
     version: 1,
     value,
   })),

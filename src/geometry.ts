@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import type { Point } from './math';
 
 export const constructions = {
@@ -463,7 +464,7 @@ export function geometryShapes(model: Geometry) {
   return model.nodes.map((node) => ({ node, shape: visit(node.id) }));
 }
 export function triangle(showConstructions = true): Geometry {
-  const ids = Array.from({ length: 3 }, () => crypto.randomUUID());
+  const ids = Array.from({ length: 3 }, () => newUUID());
   const nodes: GeoNode[] = ids.map((id, i) => ({
     id,
     kind: 'point',
@@ -479,7 +480,7 @@ export function triangle(showConstructions = true): Geometry {
   }));
   const shape = (kind: Construction, refs = ids, color?: string) =>
     nodes.push({
-      id: crypto.randomUUID(),
+      id: newUUID(),
       kind,
       refs,
       color,
@@ -509,7 +510,7 @@ export function vectorDiagram(): Geometry {
     [1, 2],
   ];
   const nodes: GeoNode[] = points.map((point, i) => ({
-    id: crypto.randomUUID(),
+    id: newUUID(),
     kind: 'point',
     refs: [],
     point,
@@ -520,7 +521,7 @@ export function vectorDiagram(): Geometry {
     [2, 'v', '#7254d3'],
   ] as const)
     nodes.push({
-      id: crypto.randomUUID(),
+      id: newUUID(),
       kind: 'vector',
       refs: [nodes[0].id, nodes[i].id],
       name,

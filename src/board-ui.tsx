@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
@@ -349,7 +350,7 @@ export function BoardWorkspace({
   }, [modal, id, demo]);
   const current = () => items.filter((o) => selected.has(o.id));
   const add = (v: BoardItem) => {
-    const key = crypto.randomUUID();
+    const key = newUUID();
     sync.edit([[key, v]]);
     return key;
   };
@@ -469,13 +470,13 @@ export function BoardWorkspace({
     if (canOpen(value)) setEditor({ id: key, item: value });
   };
   const group = (enabled: boolean) => {
-    const key = enabled ? crypto.randomUUID() : undefined;
+    const key = enabled ? newUUID() : undefined;
     sync.edit(current().map((o) => [o.id, { ...o.value!, group: key }]));
     setContext(null);
   };
   const rememberCopy = () => {
     clipboard.current = current();
-    const token = 'Доска · ' + crypto.randomUUID();
+    const token = 'Доска · ' + newUUID();
     clipToken.current = token;
     const plain = clipboard.current
       .map(({ value }) => (value?.kind === 'link' ? value.url : value?.text))
@@ -492,11 +493,11 @@ export function BoardWorkspace({
   };
   const paste = () => {
     if (!clipboard.current.length || !canEdit) return;
-    const ids = new Map(clipboard.current.map((o) => [o.id, crypto.randomUUID()]));
+    const ids = new Map(clipboard.current.map((o) => [o.id, newUUID()]));
     const groups = new Map<string, string>();
     const entries: [string, BoardItem][] = clipboard.current.flatMap(({ id, value: o }, i) => {
       if (!o) return [];
-      if (o.group && !groups.has(o.group)) groups.set(o.group, crypto.randomUUID());
+      if (o.group && !groups.has(o.group)) groups.set(o.group, newUUID());
       return [
         [
           ids.get(id)!,
@@ -766,7 +767,7 @@ export function BoardWorkspace({
   const saveEditor = async (v: BoardItem) => {
     if (editorSaving) return;
     const existing = editor?.id,
-      key = existing ?? crypto.randomUUID();
+      key = existing ?? newUUID();
     setEditorSaving(true);
     try {
       const durable = await sync.edit([[key, v]]);
@@ -2052,7 +2053,7 @@ export function BoardWorkspace({
             label="Добавить"
             cancel={() => setModal(null)}
             action={(d) => {
-              const key = crypto.randomUUID();
+              const key = newUUID();
               sync.edit([
                 [
                   key,

@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { openDB, type DBSchema } from 'idb';
 import type { Board, BoardInfo, Operation, User } from './types';
 
@@ -235,13 +236,13 @@ export async function setDraftTrash(id: string, restore: boolean, name?: string)
   );
   await tx.done;
   try {
-    localStorage.setItem('doska-drafts-changed', id + ':' + crypto.randomUUID());
+    localStorage.setItem('doska-drafts-changed', id + ':' + newUUID());
   } catch {
     /* Local change already saved. */
   }
 }
 export async function newDraft() {
-  const id = crypto.randomUUID();
+  const id = newUUID();
   const board: Board = {
     id,
     name: 'Без названия',

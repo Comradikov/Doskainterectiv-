@@ -1,3 +1,4 @@
+import { newUUID } from './uuid';
 import { parse, derivative, type MathNode } from 'mathjs';
 
 export type Point = [number, number];
@@ -31,7 +32,7 @@ export type Plot = {
 export const plotColors = ['#6548db', '#0b9f8d', '#cd4f73', '#db8b12', '#3266ce'];
 export const newPlot = (): Plot => ({
   items: [
-    { id: crypto.randomUUID(), mode: 'function', expression: 'a*x^2 + b*x + c', color: plotColors[0] },
+    { id: newUUID(), mode: 'function', expression: 'a*x^2 + b*x + c', color: plotColors[0] },
   ],
   params: { a: 1, b: -2, c: -3 },
   xMin: -5,
