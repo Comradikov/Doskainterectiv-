@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+*.tsbuildinfo
+/test-results/
+/playwright-report/
+/server/doska
+.env.*
+!.env.example
+.local-run/
