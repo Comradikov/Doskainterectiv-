@@ -1,7 +1,7 @@
 name: doska
 services:
   app:
-    image: doska-app:v1.0.0
+    image: doska-app:v1.0.1
     pull_policy: never
     restart: unless-stopped
     init: true
