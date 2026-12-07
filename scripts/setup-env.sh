@@ -57,7 +57,7 @@ while IFS= read -r line; do
     *) printf '%s\n' "$line" ;;
   esac
 done < .env.example > "$tmp_env"
-docker compose --env-file "$tmp_env" build app
+./scripts/load-image.sh "$tmp_env"
 read -rs -p 'Пароль преподавателя (от 8 символов): ' teacher_password
 printf '\n' >&2
 read -rs -p 'Повторите пароль: ' confirmation
