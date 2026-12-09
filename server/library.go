@@ -45,7 +45,7 @@ func (a *App) libraryFolders(w http.ResponseWriter, r *http.Request) error {
 		'folders',coalesce((SELECT jsonb_agg(to_jsonb(f) ORDER BY lower(f.name),f.id) FROM
 		(SELECT id,parent_id,name FROM library_folders WHERE owner_id=$1) f),'[]'),
 		'count',count(*) FILTER (WHERE trashed_at IS NULL),
-		'bytes',coalesce(sum(size),0))
+		'bytes',(SELECT coalesce(sum(size),0) FROM library_blobs WHERE owner_id=$1))
 		FROM library_files WHERE owner_id=$1`, u.ID)
 }
 

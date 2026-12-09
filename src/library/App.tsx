@@ -3,6 +3,10 @@ import {
   Archive,
   BookOpen,
   Check,
+  Copy,
+  Files,
+  Ellipsis,
+  Scissors,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -31,6 +35,7 @@ import {
 import { api, ApiError, message } from "../http";
 import { Dialog, Form, field } from "../dialog";
 import { Preview } from "./Preview";
+import { useFileCommands, FileCommandBar } from "./file-commands";
 import {
   bytes,
   contentUrl,
@@ -144,7 +149,7 @@ type Overlay =
   | { kind: "folder" }
   | { kind: "renameFolder" }
   | { kind: "deleteFolder" }
-  | { kind: "preview" | "edit" | "remove"; file: Entry };
+  | { kind: "preview" | "edit" | "remove" | "actions"; file: Entry };
 const titles = { all: "Все файлы", favorites: "Избранное", trash: "Корзина" };
 function FileBadge({ file }: { file: Entry }) {
   const type = file.content_type;
@@ -311,9 +316,14 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
     (f) => f.parent_id === (route.folder || null),
   );
   const options = folderOptions(catalog.folders);
-  async function uploadFiles(input: FileList | File[]) {
+  async function uploadFiles(input: FileList | File[], target?: string) {
     const list = Array.from(input);
-    if (!list.length || uploading.current || !personal) return;
+    if (
+      !list.length ||
+      uploading.current ||
+      (!personal && target === undefined)
+    )
+      return;
     uploading.current = true;
     setIssue("");
     let successes = 0;
@@ -325,7 +335,7 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
           if (item.size > 80 * 1024 ** 2) throw Error("файл больше 80 МБ");
           const data = new FormData();
           data.append("file", item);
-          data.append("folder", route.folder);
+          data.append("folder", target ?? route.folder);
           await api("/library/files", "POST", data);
           successes++;
         } catch (e) {
@@ -347,6 +357,17 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
       if (picker.current) picker.current.value = "";
     }
   }
+  const commands = useFileCommands({
+    files,
+    scope: JSON.stringify([route.view, route.folder, filter, sort, page]),
+    view: route.view,
+    folder: route.folder,
+    loading,
+    refresh,
+    notify: setToast,
+    report,
+    uploadFiles,
+  });
   async function action(work: () => Promise<unknown>, notice: string) {
     setIssue("");
     try {
@@ -367,6 +388,7 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
               "folder-nav " + (f.id === route.folder ? "selected" : "")
             }
             style={{ paddingLeft: 12 + Math.min(level, 6) * 12 }}
+            {...commands.folderDrop(f.id)}
             onClick={() => navigate("folder/" + f.id)}
           >
             <FolderIcon size={16} />
@@ -402,6 +424,7 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
                 (route.view === v && !route.folder ? "selected" : "")
               }
               onClick={() => navigate(v)}
+              {...(v === "all" && commands.folderDrop(""))}
             >
               <Icon size={18} />
               {titles[v]}
@@ -458,6 +481,10 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
       <main
         className="workspace"
         onDragOver={(e) => {
+          if (e.defaultPrevented) {
+            setDrag(false);
+            return;
+          }
           if (personal && e.dataTransfer.types.includes("Files")) {
             e.preventDefault();
             setDrag(true);
@@ -470,9 +497,9 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
           )
             setDrag(false);
         }}
+        onDropCapture={() => setDrag(false)}
         onDrop={(e) => {
           e.preventDefault();
-          setDrag(false);
           void uploadFiles(e.dataTransfer.files);
         }}
       >
@@ -486,11 +513,19 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
           </button>
           <div className="crumbs">
             <BookOpen size={16} />
-            <button onClick={() => navigate("all")}>Моя библиотека</button>
+            <button
+              {...commands.folderDrop("")}
+              onClick={() => navigate("all")}
+            >
+              Моя библиотека
+            </button>
             {path.map((f) => (
               <span key={f.id}>
                 <ChevronRight size={14} />
-                <button onClick={() => navigate("folder/" + f.id)}>
+                <button
+                  {...commands.folderDrop(f.id)}
+                  onClick={() => navigate("folder/" + f.id)}
+                >
                   {f.name}
                 </button>
               </span>
@@ -561,6 +596,7 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
                   {children.map((f) => (
                     <button
                       key={f.id}
+                      {...commands.folderDrop(f.id)}
                       onClick={() => navigate("folder/" + f.id)}
                     >
                       <FolderIcon size={21} />
@@ -617,9 +653,35 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
               </select>
             </label>
           </div>
+          <FileCommandBar
+            commands={commands}
+            view={route.view}
+            folder={route.folder}
+            options={options}
+            report={report}
+          />
           <div className="file-list" aria-busy={loading}>
             <div className="list-head">
-              <span>Название</span>
+              <label className="select-column">
+                <input
+                  type="checkbox"
+                  aria-label="Выбрать все файлы на странице"
+                  disabled={loading || !files.length}
+                  checked={
+                    !!files.length && commands.selection.length === files.length
+                  }
+                  ref={(el) => {
+                    if (el)
+                      el.indeterminate =
+                        commands.selection.length > 0 &&
+                        commands.selection.length < files.length;
+                  }}
+                  onChange={(e) =>
+                    e.target.checked ? commands.selectAll() : commands.clear()
+                  }
+                />
+                Название
+              </label>
               <span>Размер</span>
               <span>Добавлено</span>
               <span />
@@ -671,13 +733,42 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
               </div>
             ) : (
               files.map((f) => (
-                <div className="file-row" key={f.id}>
+                <div
+                  className={
+                    "file-row" +
+                    (commands.selection.includes(f.id) ? " is-selected" : "") +
+                    (commands.clipboard?.mode === "move" &&
+                    commands.clipboard.ids.includes(f.id)
+                      ? " cut-file"
+                      : "")
+                  }
+                  key={f.id}
+                  onContextMenu={(e) => {
+                    if (personal) {
+                      e.preventDefault();
+                      setOverlay({ kind: "actions", file: f });
+                    }
+                  }}
+                >
                   <div className="file-name">
+                    <input
+                      className="file-select"
+                      type="checkbox"
+                      aria-label={"Выбрать файл " + f.name}
+                      checked={commands.selection.includes(f.id)}
+                      onChange={(e) =>
+                        commands.toggle(
+                          f.id,
+                          (e.nativeEvent as MouseEvent).shiftKey,
+                        )
+                      }
+                    />
                     <FileBadge file={f} />
                     <div>
                       {personal ? (
                         <button
                           className="filename"
+                          {...commands.dragSource(f.id)}
                           onClick={() =>
                             setOverlay({ kind: "preview", file: f })
                           }
@@ -737,12 +828,6 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
                             fill={f.favorite ? "currentColor" : "none"}
                           />
                         </button>
-                        <button
-                          title="Редактировать"
-                          onClick={() => setOverlay({ kind: "edit", file: f })}
-                        >
-                          <Pencil size={16} />
-                        </button>
                         <a
                           title="Скачать"
                           href={contentUrl(f.id, true)}
@@ -768,12 +853,23 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
                         <RotateCcw size={16} />
                       </button>
                     )}
-                    <button
-                      title={personal ? "В корзину" : "Удалить навсегда"}
-                      onClick={() => setOverlay({ kind: "remove", file: f })}
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    {personal ? (
+                      <button
+                        title="Действия с файлом"
+                        aria-label={"Действия с файлом " + f.name}
+                        aria-haspopup="dialog"
+                        onClick={() => setOverlay({ kind: "actions", file: f })}
+                      >
+                        <Ellipsis size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        title="Удалить навсегда"
+                        onClick={() => setOverlay({ kind: "remove", file: f })}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -817,6 +913,54 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
           <Check size={16} />
           {toast}
         </div>
+      )}
+      {overlay?.kind === "actions" && (
+        <Dialog title={overlay.file.name} close={() => setOverlay(null)}>
+          <div className="file-actions">
+            <button
+              onClick={() => {
+                commands.prepare("copy", [overlay.file.id]);
+                setOverlay(null);
+              }}
+            >
+              <Copy />
+              Копировать
+            </button>
+            <button
+              onClick={() => {
+                commands.prepare("move", [overlay.file.id]);
+                setOverlay(null);
+              }}
+            >
+              <Scissors />
+              Вырезать
+            </button>
+            <button
+              disabled={commands.busy}
+              onClick={() => {
+                const file = overlay.file;
+                setOverlay(null);
+                void commands.duplicate(file).catch(report);
+              }}
+            >
+              <Files />
+              Создать копию рядом
+            </button>
+            <button
+              title="Редактировать"
+              onClick={() => setOverlay({ kind: "edit", file: overlay.file })}
+            >
+              <Pencil />
+              Редактировать
+            </button>
+            <button
+              title="В корзину"
+              onClick={() => setOverlay({ kind: "remove", file: overlay.file })}
+            >
+              <Trash2 />В корзину
+            </button>
+          </div>
+        </Dialog>
       )}
       {overlay?.kind === "preview" && (
         <Preview file={overlay.file} close={() => setOverlay(null)} />

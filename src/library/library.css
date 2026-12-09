@@ -985,3 +985,85 @@ button,
     transition: none !important;
   }
 }
+
+.command-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--pale);
+  color: var(--green);
+  font-size: 13px;
+}
+.command-bar strong {
+  font-weight: 600;
+  margin-right: auto;
+}
+.command-bar button,
+.file-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+.command-bar button:hover,
+.file-actions button:hover {
+  background: #dce7da;
+}
+.command-bar svg,
+.file-actions svg {
+  width: 16px;
+  height: 16px;
+}
+.clipboard-bar {
+  background: white;
+}
+.command-bar .paste-button {
+  background: var(--green);
+  color: white;
+}
+.command-bar .paste-button:hover {
+  background: #204635;
+  color: white;
+}
+.file-actions {
+  display: grid;
+  gap: 3px;
+}
+.file-actions button {
+  text-align: left;
+  font-size: 14px;
+  padding: 10px;
+}
+.select-column {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.file-select,
+.select-column input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.file-row.is-selected,
+.file-row.is-selected:hover {
+  background: #ebf2e8;
+}
+.cut-file .file-badge {
+  opacity: 0.5;
+}
+button[data-drop-active="true"] {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+  background: var(--pale);
+}
