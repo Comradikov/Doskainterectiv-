@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Archive,
   BookOpen,
   Check,
   Copy,
@@ -19,8 +18,6 @@ import {
   FolderPlus,
   Folders,
   HardDrive,
-  LibraryBig,
-  LogOut,
   Menu,
   Pencil,
   Plus,
@@ -34,6 +31,10 @@ import {
 } from "lucide-react";
 import { api, ApiError, message } from "../http";
 import { Dialog, Form, field } from "../dialog";
+import { WorkspaceNav } from "./WorkspaceNav";
+import { Brand, Profile } from "./Identity";
+import { TheoryImport } from "./TheoryImport";
+import { Theory } from "./Theory";
 import { Preview } from "./Preview";
 import { useFileCommands, FileCommandBar } from "./file-commands";
 import {
@@ -48,18 +49,6 @@ import {
   type View,
 } from "./model";
 
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-symbol">
-        <LibraryBig size={22} />
-      </span>
-      <span>
-        SecoderZ<small>Библиотека</small>
-      </span>
-    </div>
-  );
-}
 function Login({ enter }: { enter: (u: User) => void }) {
   const [register, setRegister] = useState(false);
   return (
@@ -72,10 +61,10 @@ function Login({ enter }: { enter: (u: User) => void }) {
           ))}
         </div>
         <div className="login-copy">
-          <h1>Личная библиотека</h1>
+          <h1>Библиотека репетитора</h1>
           <p>
-            Соберите файлы по темам. Добавляйте к ним заметки и находите нужное
-            по тегам.
+            Храните свои объяснения, примеры и задания по темам. Открывайте
+            готовый конспект во время занятия.
           </p>
         </div>
       </div>
@@ -147,6 +136,7 @@ function locationRoute(): Route {
 }
 type Overlay =
   | { kind: "folder" }
+  | { kind: "importTheory"; files: Entry[] }
   | { kind: "renameFolder" }
   | { kind: "deleteFolder" }
   | { kind: "preview" | "edit" | "remove" | "actions"; file: Entry };
@@ -230,8 +220,8 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
       setOverlay(null);
       setMobile(false);
     };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    window.addEventListener("library-navigate", change);
+    return () => window.removeEventListener("library-navigate", change);
   }, []);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -409,29 +399,12 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
       )}
       <aside className={"sidebar " + (mobile ? "open" : "")}>
         <Brand />
-        <nav aria-label="Библиотека">
-          {(
-            [
-              ["all", Archive],
-              ["favorites", Star],
-              ["trash", Trash2],
-            ] as const
-          ).map(([v, Icon]) => (
-            <button
-              key={v}
-              className={
-                "nav-item " +
-                (route.view === v && !route.folder ? "selected" : "")
-              }
-              onClick={() => navigate(v)}
-              {...(v === "all" && commands.folderDrop(""))}
-            >
-              <Icon size={18} />
-              {titles[v]}
-              {v === "all" && <small>{catalog.count}</small>}
-            </button>
-          ))}
-        </nav>
+        <WorkspaceNav
+          active={route.folder ? null : route.view}
+          count={catalog.count}
+          open={navigate}
+          rootDrop={commands.folderDrop("")}
+        />
         <div className="folder-heading">
           <span>Папки</span>
           <button
@@ -458,24 +431,12 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
             <HardDrive size={17} />
             <span>Занято {bytes(catalog.bytes)}</span>
           </div>
-          <div className="profile">
-            <span className="avatar">
-              {(user.name || user.email).slice(0, 1).toUpperCase()}
-            </span>
-            <div>
-              <strong>{user.name}</strong>
-              <small>{user.email}</small>
-            </div>
-            <button
-              aria-label="Выйти"
-              title="Выйти"
-              onClick={() =>
-                void api("/auth/logout", "POST").then(exit).catch(report)
-              }
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+          <Profile
+            user={user}
+            signOut={() =>
+              void api("/auth/logout", "POST").then(exit).catch(report)
+            }
+          />
         </div>
       </aside>
       <main
@@ -654,6 +615,12 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
             </label>
           </div>
           <FileCommandBar
+            importTheory={() =>
+              setOverlay({
+                kind: "importTheory",
+                files: files.filter((f) => commands.selection.includes(f.id)),
+              })
+            }
             commands={commands}
             view={route.view}
             folder={route.folder}
@@ -914,9 +881,22 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
           {toast}
         </div>
       )}
+      {overlay?.kind === "importTheory" && (
+        <TheoryImport
+          initial={overlay.files}
+          close={() => setOverlay(null)}
+          saved={(ids) =>
+            navigate(ids.length === 1 ? "theory/" + ids[0] : "theory")
+          }
+        />
+      )}
       {overlay?.kind === "actions" && (
         <Dialog title={overlay.file.name} close={() => setOverlay(null)}>
           <div className="file-actions">
+            <button onClick={() => navigate("theory/from/" + overlay.file.id)}>
+              <BookOpen />
+              Составить конспект из файла
+            </button>
             <button
               onClick={() => {
                 commands.prepare("copy", [overlay.file.id]);
@@ -1114,18 +1094,35 @@ function Library({ user, exit }: { user: User; exit: () => void }) {
                     ? "файл можно будет восстановить."
                     : "восстановление будет невозможно.")}
             </p>
+            {overlay.kind === "remove" && !!overlay.file.theory_count && (
+              <p className="notes">
+                Конспектов с этим файлом: {overlay.file.theory_count}.{" "}
+                {personal
+                  ? "Материал будет недоступен в них до восстановления."
+                  : "При удалении вложение исчезнет из этих конспектов."}
+              </p>
+            )}
           </Form>
         </Dialog>
       )}
     </div>
   );
 }
+const isFilesPage = () =>
+  /^#(all$|favorites$|trash$|folder\/)/.test(location.hash);
 export function App() {
+  const [filesPage, setFilesPage] = useState(isFilesPage);
+  useEffect(() => {
+    const update = () => setFilesPage(isFilesPage());
+    window.addEventListener("library-navigate", update);
+    return () => window.removeEventListener("library-navigate", update);
+  }, []);
   const [user, setUser] = useState<User | null>(),
     [issue, setIssue] = useState(""),
     [attempt, setAttempt] = useState(0);
   const exit = useCallback(() => {
     history.replaceState(null, "", location.pathname);
+    setFilesPage(false);
     setUser(null);
   }, []);
   useEffect(() => {
@@ -1159,5 +1156,13 @@ export function App() {
         )}
       </main>
     );
-  return user ? <Library user={user} exit={exit} /> : <Login enter={setUser} />;
+  return user ? (
+    filesPage ? (
+      <Library user={user} exit={exit} />
+    ) : (
+      <Theory user={user} exit={exit} />
+    )
+  ) : (
+    <Login enter={setUser} />
+  );
 }

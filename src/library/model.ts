@@ -7,6 +7,7 @@ export type Entry = {
   description: string;
   tags: string[];
   favorite: boolean;
+  theory_count?: number;
   content_type: string;
   size: number;
   created_at: string;
@@ -39,7 +40,7 @@ export function contentUrl(id: string, download = false) {
     "/api/library/files/" + id + "/content" + (download ? "?download=1" : "")
   );
 }
-export function fileKind(file: Entry) {
+export function fileKind(file: Pick<Entry, "name" | "content_type">) {
   const type = file.content_type;
   if (type === "application/pdf") return "PDF";
   if (type.startsWith("image/")) return "Изображение";

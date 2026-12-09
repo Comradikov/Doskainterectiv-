@@ -38,7 +38,7 @@ test("личная база знаний от регистрации до вос
 }) => {
   const email = randomUUID() + "@example.org",
     pw = password();
-  await page.goto("/");
+  await page.goto("/#all");
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Репетитор");
   await page.getByLabel("Почта").fill(email);
@@ -62,7 +62,7 @@ test("личная база знаний от регистрации до вос
   await page.getByTitle("В избранное", { exact: true }).click();
   await page
     .getByRole("navigation")
-    .getByRole("button", { name: "Избранное" })
+    .getByRole("button", { name: "Избранные файлы" })
     .click();
   await expect(
     page.getByRole("button", { name: "Урок.md", exact: true }),
@@ -94,6 +94,10 @@ test("личная база знаний от регистрации до вос
   await page.getByLabel("Почта").fill(email);
   await page.getByLabel("Пароль").fill(pw);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: /Все файлы/ })
+    .click();
   await expect(
     page.getByRole("button", { name: "Урок.md", exact: true }),
   ).toBeVisible();
@@ -104,7 +108,7 @@ test("просмотр PDF, перенос и удаление пустой па
 }) => {
   await account(page.request);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/#all");
   await createFolder(page, "Архив");
   await page
     .getByLabel("Выбрать файлы для загрузки")
@@ -257,7 +261,7 @@ test("несколько файлов: выделение, копировани�
   const originalIds = await Promise.all(
     names.map((name) => uploadText(page.request, name)),
   );
-  await page.goto("/");
+  await page.goto("/#all");
   await page.getByLabel("Сортировка").selectOption("name");
   const select = (name: string) =>
     page.getByRole("checkbox", { name: "Выбрать файл " + name, exact: true });
@@ -486,7 +490,7 @@ test("перетаскивание на папку переносит выдел
   ).id;
   const a = await uploadText(page.request, "а.txt"),
     b = await uploadText(page.request, "б.txt");
-  await page.goto("/");
+  await page.goto("/#all");
   const target = page
     .locator(".folder-grid")
     .getByRole("button", { name: "Разборы" });

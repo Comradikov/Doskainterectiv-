@@ -112,7 +112,7 @@ func (a *App) libraryList(w http.ResponseWriter, r *http.Request) error {
 		AND ($2!='favorites' OR favorite) AND ($3='' OR folder_id=nullif($3,'')::uuid)
 		AND ($4='' OR position(lower($4 COLLATE "und-x-icu") in lower((name||' '||description||' '||array_to_string(tags,' ')||' '||search_excerpt) COLLATE "und-x-icu"))>0)
 	), items AS (SELECT `+libraryFileColumns+` FROM matches ORDER BY `+order+` LIMIT 50 OFFSET $5)
-	SELECT jsonb_build_object('total',(SELECT count(*) FROM matches),'items',coalesce((SELECT jsonb_agg(to_jsonb(items) ORDER BY `+order+`) FROM items),'[]'))`,
+	SELECT jsonb_build_object('total',(SELECT count(*) FROM matches),'items',coalesce((SELECT jsonb_agg(to_jsonb(items)||jsonb_build_object('theory_count',(SELECT count(*) FROM theory_files l WHERE l.owner_id=$1 AND l.file_id=items.id)) ORDER BY `+order+`) FROM items),'[]'))`,
 		u.ID, view, folder, q, page*50)
 }
 
@@ -352,4 +352,12 @@ func materialType(name string, data []byte) string {
 		}
 	}
 	return ""
+}
+
+func (a *App) libraryFileInfo(w http.ResponseWriter, r *http.Request) error {
+	u, err := a.require(r)
+	if err != nil {
+		return err
+	}
+	return a.jsonQuery(w, r, "SELECT to_jsonb(f) FROM (SELECT "+libraryFileColumns+" FROM library_files WHERE owner_id=$1 AND id=$2 AND trashed_at IS NULL) f", u.ID, id(r))
 }

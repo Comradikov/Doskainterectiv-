@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Download, File } from "lucide-react";
 import { Dialog } from "../dialog";
 import { bytes, contentUrl, fileKind, type Entry } from "./model";
 
-function Pdf({ url }: { url: string }) {
+export function Pdf({ url }: { url: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pdf, setPdf] = useState<import("pdfjs-dist").PDFDocumentProxy>();
   const [page, setPage] = useState(1);
@@ -121,9 +121,48 @@ function TextPreview({ url, size }: { url: string; size: number }) {
   );
 }
 
-export function Preview({ file, close }: { file: Entry; close: () => void }) {
+export function MaterialContent({
+  file,
+}: {
+  file: Pick<Entry, "id" | "name" | "size" | "content_type">;
+}) {
   const url = contentUrl(file.id),
     type = file.content_type;
+  return (
+    <div className="preview">
+      {type === "application/pdf" ? (
+        <Pdf url={url} />
+      ) : type.startsWith("image/") ? (
+        <img src={url} alt={file.name} />
+      ) : type.startsWith("audio/") ? (
+        <audio controls src={url} />
+      ) : type.startsWith("video/") ? (
+        <video controls src={url} />
+      ) : type === "text/plain" ? (
+        <TextPreview url={url} size={file.size} />
+      ) : (
+        <div className="no-preview">
+          <File size={32} />
+          <p>Этот формат открывается в приложении на устройстве.</p>
+          <a className="text-button" href={contentUrl(file.id, true)} download>
+            Скачать {file.name}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Preview({
+  file,
+  close,
+}: {
+  file: Pick<
+    Entry,
+    "name" | "id" | "size" | "content_type" | "tags" | "description"
+  >;
+  close: () => void;
+}) {
   return (
     <Dialog
       title={file.name}
@@ -131,24 +170,7 @@ export function Preview({ file, close }: { file: Entry; close: () => void }) {
       close={close}
       wide
     >
-      <div className="preview">
-        {type === "application/pdf" ? (
-          <Pdf url={url} />
-        ) : type.startsWith("image/") ? (
-          <img src={url} alt={file.name} />
-        ) : type.startsWith("audio/") ? (
-          <audio controls src={url} />
-        ) : type.startsWith("video/") ? (
-          <video controls src={url} />
-        ) : type === "text/plain" ? (
-          <TextPreview url={url} size={file.size} />
-        ) : (
-          <div className="no-preview">
-            <File size={32} />
-            <p>Этот формат можно открыть после скачивания.</p>
-          </div>
-        )}
-      </div>
+      <MaterialContent file={file} />
       {file.description && <p className="notes">{file.description}</p>}
       {file.tags.length > 0 && (
         <div className="chips">

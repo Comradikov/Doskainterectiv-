@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
+  BookOpen,
   ClipboardPaste,
   Copy,
   FolderInput,
@@ -8,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, ApiError } from "../http";
+import { api, ApiError, requestID } from "../http";
 import { Dialog, Form, field } from "../dialog";
 import type { Entry, View } from "./model";
 
@@ -17,21 +18,6 @@ type Operation = Transfer | "trash" | "restore";
 type Clipboard = { mode: Transfer; ids: string[] };
 const dragType = "application/x-secoderz-library-files";
 
-function requestID() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
-    "",
-  );
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join("-");
-}
 const done = {
   copy: "Скопировано",
   move: "Перемещено",
@@ -289,12 +275,14 @@ export function useFileCommands({
 type Commands = ReturnType<typeof useFileCommands>;
 export function FileCommandBar({
   commands: c,
+  importTheory,
   view,
   folder,
   options,
   report,
 }: {
   commands: Commands;
+  importTheory: () => void;
   view: View;
   folder: string;
   options: { id: string; path: string }[];
@@ -316,6 +304,13 @@ export function FileCommandBar({
             </button>
           ) : (
             <>
+              <button
+                disabled={c.busy || c.selection.length > 30}
+                title="Создать отдельный конспект из каждого файла (до 30)"
+                onClick={importTheory}
+              >
+                <BookOpen />В мою теорию
+              </button>
               <button disabled={c.busy} onClick={() => c.prepare("copy")}>
                 <Copy />
                 Копировать
