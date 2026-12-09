@@ -1,24 +1,21 @@
 services:
   app:
     environment:
-      APP_ORIGIN: https://${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
-      TRUSTED_PROXY_HOST: proxy
+      APP_ORIGIN: https://${LIBRARY_DOMAIN:?Set LIBRARY_DOMAIN in .env.library}
       COOKIE_SECURE: "true"
+      TRUSTED_PROXY_HOST: proxy
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
-      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
-    ports:
-      - "80:80"
-      - "443:443"
+      PUBLIC_DOMAIN: ${LIBRARY_DOMAIN:?Set LIBRARY_DOMAIN in .env.library}
+    ports: ["80:80","443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      app:
-        condition: service_healthy
+      app: {condition: service_healthy}
 volumes:
   caddy_data:
   caddy_config:

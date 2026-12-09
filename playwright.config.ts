@@ -1,14 +1,15 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig } from "@playwright/test";
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: "./tests/library",
   workers: 1,
-  timeout: 75000,
+  timeout: 45000,
   use: {
-    baseURL: process.env.DOSKA_TEST_URL ?? 'http://127.0.0.1:8080',
-    viewport: { width: 1440, height: 900 },
-    browserName: 'chromium',
-    actionTimeout: 10000,
-    launchOptions: { executablePath: process.env.DOSKA_CHROMIUM || undefined },
-    trace: 'retain-on-failure',
+    baseURL: process.env.LIBRARY_TEST_URL ?? "http://127.0.0.1:8091",
+    browserName: "chromium",
+    viewport: { width: 1280, height: 850 },
+    launchOptions: {
+      executablePath: process.env.LIBRARY_CHROMIUM || undefined,
+    },
+    trace: "retain-on-failure",
   },
 });

@@ -36,7 +36,6 @@ type App struct {
 	bucket, origin string
 	trustedProxy   string
 	secure         bool
-	hub            Hub
 	limitMu        sync.Mutex
 	limits         map[string]limit
 }
@@ -52,7 +51,6 @@ type problem struct {
 
 func (e problem) Error() string { return e.msg }
 func bad(msg string) error      { return problem{400, msg} }
-func denied() error             { return problem{403, "Недостаточно прав"} }
 func missing() error            { return problem{404, "Объект не найден"} }
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
@@ -177,7 +175,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1450083156); CREATE TABLE IF NOT EXISTS schema_migrations(name text PRIMARY KEY)`); err != nil {
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1450083156); CREATE TABLE IF NOT EXISTS library_schema_migrations(name text PRIMARY KEY)`); err != nil {
 		return err
 	}
 	entries, err := fs.ReadDir(migrations, "migrations")
@@ -186,7 +184,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	for _, entry := range entries {
 		var done bool
-		if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name=$1)", entry.Name()).Scan(&done); err != nil {
+		if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM library_schema_migrations WHERE name=$1)", entry.Name()).Scan(&done); err != nil {
 			return err
 		}
 		if done {
@@ -199,7 +197,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if _, err = tx.Exec(ctx, string(data)); err != nil {
 			return fmt.Errorf("%s: %w", entry.Name(), err)
 		}
-		if _, err = tx.Exec(ctx, "INSERT INTO schema_migrations VALUES($1)", entry.Name()); err != nil {
+		if _, err = tx.Exec(ctx, "INSERT INTO library_schema_migrations VALUES($1)", entry.Name()); err != nil {
 			return err
 		}
 	}
@@ -208,18 +206,6 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if len(os.Args) == 2 && os.Args[1] == "hash-password" {
-		hash, err := teacherHashFromInput(os.Stdin)
-		if err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println(hash)
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "vapid" {
-		generateVAPID()
-		return
-	}
 	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)
@@ -228,35 +214,6 @@ func main() {
 	if err = migrate(ctx, pool); err != nil {
 		log.Fatal(err)
 	}
-	if len(os.Args) == 3 && os.Args[1] == "promote" {
-		result, err := pool.Exec(ctx, "UPDATE users SET role='admin' WHERE email=$1", strings.ToLower(os.Args[2]))
-		if err != nil {
-			log.Fatal(err)
-		}
-		if result.RowsAffected() != 1 {
-			log.Fatal("user not found")
-		}
-		return
-	}
-	if len(os.Args) == 3 && os.Args[1] == "create-teacher" {
-		hash, err := teacherHashFromInput(os.Stdin)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err = provisionTeacher(ctx, pool, os.Args[2], hash); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	if len(os.Args) != 1 {
-		log.Fatal("команды: hash-password, create-teacher EMAIL, promote EMAIL, vapid")
-	}
-	email, teacherHash := os.Getenv("BOOTSTRAP_TEACHER_EMAIL"), os.Getenv("BOOTSTRAP_TEACHER_PASSWORD_HASH")
-	if email != "" || teacherHash != "" {
-		if err = provisionTeacher(ctx, pool, email, teacherHash); err != nil {
-			log.Fatal(err)
-		}
-	}
 	if os.Getenv("S3_ACCESS_KEY") == "" || os.Getenv("S3_SECRET_KEY") == "" {
 		log.Fatal("S3 credentials are required")
 	}
@@ -264,7 +221,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &App{db: pool, store: store, bucket: env("S3_BUCKET", "doska"), origin: strings.TrimRight(os.Getenv("APP_ORIGIN"), "/"), secure: env("COOKIE_SECURE", "false") == "true", limits: make(map[string]limit), trustedProxy: os.Getenv("TRUSTED_PROXY_HOST")}
+	a := &App{db: pool, store: store, bucket: env("S3_BUCKET", "secoderz-library"), origin: strings.TrimRight(os.Getenv("APP_ORIGIN"), "/"), secure: env("COOKIE_SECURE", "false") == "true", limits: make(map[string]limit), trustedProxy: os.Getenv("TRUSTED_PROXY_HOST")}
 	for {
 		exists, e := store.BucketExists(ctx, a.bucket)
 		if e == nil && exists {
@@ -284,7 +241,7 @@ func main() {
 	go a.storageMaintenance()
 	mux := http.NewServeMux()
 	a.routes(mux)
-	dir := env("STATIC_DIR", "dist")
+	dir := env("STATIC_DIR", "dist-library")
 	file := http.FileServer(http.Dir(dir))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -331,23 +288,14 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) error {
 func (a *App) routes(m *http.ServeMux) {
 	routes := map[string]handler{
 		"GET /api/health":         a.health,
-		"POST /api/auth/register": a.register, "POST /api/auth/login": a.login, "POST /api/auth/logout": a.logout,
-		"GET /api/auth/me": a.me, "PATCH /api/auth/me": a.profile, "GET /api/auth/sessions": a.sessions, "DELETE /api/auth/sessions/{id}": a.revokeSession,
-		"POST /api/auth/verify/request": a.requestVerification, "POST /api/auth/verify": a.verifyEmail,
-		"POST /api/auth/forgot": a.forgot, "POST /api/auth/reset": a.reset, "GET /api/admin/users": a.users, "GET /api/admin/directory": a.directory, "DELETE /api/admin/users/{id}/sessions": a.endUserSessions, "PATCH /api/admin/users/{id}": a.setRole,
-		"GET /api/trash": a.trashList, "DELETE /api/{kind}/{id}": a.changeTrash, "POST /api/trash/{kind}/{id}/restore": a.changeTrash,
-		"PUT /api/folders/{id}/paper": a.folderPaper, "POST /api/drafts/{id}/import": a.importDraft, "GET /api/folder-students": a.folderStudents, "POST /api/folders": a.saveFolder, "PATCH /api/folders/{id}": a.saveFolder, "GET /api/folders/{id}": a.folder, "POST /api/folders/{id}/boards": a.folderBoard,
-		"POST /api/boards/{id}/template": a.saveTemplate,
-		"GET /api/workspace":             a.workspace, "POST /api/courses": a.createCourse, "PATCH /api/courses/{id}": a.updateCourse,
-		"GET /api/courses/{id}": a.courseDetails, "GET /api/lessons/{id}": a.lessonDetails,
-		"POST /api/courses/{id}/lessons": a.createLesson, "PATCH /api/lessons/{id}": a.updateLesson, "POST /api/lessons/{id}/duplicate": a.duplicateLesson,
-		"POST /api/boards": a.createPersonalBoard, "POST /api/lessons/{id}/boards": a.createBoard, "PATCH /api/boards/{id}": a.renameBoard,
-		"GET /api/boards/{id}": a.board, "POST /api/boards/{id}/operations": a.operation, "GET /api/boards/{id}/history": a.history, "GET /api/boards/{id}/socket": a.socket,
-		"GET /api/{scope}/{id}/links": a.links, "POST /api/{scope}/{id}/links": a.createLink, "PATCH /api/links/{id}": a.updateLink,
-		"GET /api/share/{token}": a.shareInfo, "POST /api/share/{token}": a.redeem,
-		"POST /api/{scope}/{id}/materials": a.createMaterial, "PATCH /api/materials/{id}": a.updateMaterial, "DELETE /api/materials/{id}": a.deleteMaterial, "GET /api/materials/{id}/file": a.file,
-		"POST /api/lessons/{id}/assignments": a.createAssignment, "GET /api/assignments/{id}/submissions": a.submissions, "PUT /api/assignments/{id}/submission": a.submit,
-		"GET /api/notifications": a.notifications, "POST /api/notifications/read": a.readNotifications, "GET /api/push": a.pushKey, "POST /api/push": a.subscribe,
+		"POST /api/auth/register": a.register, "POST /api/auth/login": a.login,
+		"POST /api/auth/logout": a.logout, "GET /api/auth/me": a.me,
+		"GET /api/library/folders": a.libraryFolders, "POST /api/library/folders": a.libraryFolder,
+		"PATCH /api/library/folders/{id}": a.libraryFolder, "DELETE /api/library/folders/{id}": a.libraryFolder,
+		"GET /api/library/files": a.libraryList, "POST /api/library/files": a.libraryUpload,
+		"PATCH /api/library/files/{id}": a.libraryEdit, "DELETE /api/library/files/{id}": a.libraryRemove,
+		"POST /api/library/files/{id}/restore": a.libraryRestore,
+		"GET /api/library/files/{id}/content":  a.libraryContent,
 	}
 	for p, h := range routes {
 		m.HandleFunc(p, a.wrap(h))

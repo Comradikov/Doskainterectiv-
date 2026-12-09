@@ -5,6 +5,9 @@ dist
 test-results
 playwright-report
 *.tsbuildinfo
-server/doska
+server/library
 
 .local-run
+
+dist-library
+docs/architecture

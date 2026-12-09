@@ -1,5 +1,0 @@
-services:
-  app:
-    image: doska-app:dev
-    build: .
-    pull_policy: build

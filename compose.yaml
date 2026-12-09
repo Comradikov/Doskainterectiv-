@@ -1,76 +1,57 @@
-name: doska
+name: secoderz-library
 services:
   app:
-    image: doska-app:v1.0.1
-    pull_policy: never
+    build: .
+    image: secoderz-library:local
     restart: unless-stopped
     init: true
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
     ports:
-      - "${BIND_HOST:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      - "${LIBRARY_BIND:-127.0.0.1}:${LIBRARY_PORT:-8091}:8080"
     environment:
       PGHOST: db
-      PGPORT: "5432"
-      PGUSER: doska
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      PGDATABASE: doska
+      PGDATABASE: library
+      PGUSER: library
+      PGPASSWORD: ${LIBRARY_DB_PASSWORD:?Run scripts/start-library.sh}
       PGSSLMODE: disable
-      S3_ENDPOINT: ${S3_ENDPOINT:-storage:8333}
-      S3_TLS: ${S3_TLS:-false}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
-      S3_BUCKET: ${S3_BUCKET:-doska}
-      APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:8080}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      BOOTSTRAP_TEACHER_EMAIL: ${BOOTSTRAP_TEACHER_EMAIL:-}
-      BOOTSTRAP_TEACHER_PASSWORD_HASH: ${BOOTSTRAP_TEACHER_PASSWORD_HASH:-}
-      SMTP_ADDR: ${SMTP_ADDR:-}
-      SMTP_FROM: ${SMTP_FROM:-}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      S3_ENDPOINT: storage:8333
+      S3_BUCKET: secoderz-library
+      S3_ACCESS_KEY: ${LIBRARY_STORE_KEY:?Run scripts/start-library.sh}
+      S3_SECRET_KEY: ${LIBRARY_STORE_SECRET:?Run scripts/start-library.sh}
+      APP_ORIGIN: ${LIBRARY_ORIGIN:-http://127.0.0.1:8091}
+      COOKIE_SECURE: ${LIBRARY_HTTPS:-false}
     depends_on:
-      db:
-        condition: service_healthy
-      storage:
-        condition: service_started
+      db: {condition: service_healthy}
+      storage: {condition: service_started}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
-      interval: 15s
-      timeout: 4s
-      retries: 5
+      interval: 10s
+      timeout: 5s
+      retries: 10
       start_period: 100s
-
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: doska
-      POSTGRES_DB: doska
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - postgres:/var/lib/postgresql/data
+      POSTGRES_DB: library
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: ${LIBRARY_DB_PASSWORD:?Run scripts/start-library.sh}
+    volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "doska", "-d", "doska"]
-      interval: 4s
+      test: ["CMD", "pg_isready", "-U", "library", "-d", "library"]
+      interval: 5s
       timeout: 4s
-      retries: 15
-
+      retries: 20
   storage:
     image: chrislusf/seaweedfs:4.56
     restart: unless-stopped
     command: ["mini", "-dir=/data", "-ip=storage", "-ip.bind=0.0.0.0", "-s3.port=8333", "-master.telemetry=false", "-webdav=false", "-admin.ui=false"]
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
-    volumes:
-      - storage:/data
-
+      AWS_ACCESS_KEY_ID: ${LIBRARY_STORE_KEY:?Run scripts/start-library.sh}
+      AWS_SECRET_ACCESS_KEY: ${LIBRARY_STORE_SECRET:?Run scripts/start-library.sh}
+    volumes: [storage:/data]
 volumes:
   postgres:
   storage:

@@ -4,7 +4,9 @@ dist/
 *.tsbuildinfo
 /test-results/
 /playwright-report/
-/server/doska
+/server/library
 .env.*
 !.env.example
 .local-run/
+
+/dist-library/
